@@ -49,8 +49,7 @@ cargo run --release -- path/to/note.md
 
 ## Changes in this fork
 
-All changes in this fork were made by an AI/LLM. 本 fork 的所有修改均由
-AI/LLM 完成。
+All changes in this fork were made by an AI/LLM. 
 
 ## License
 
