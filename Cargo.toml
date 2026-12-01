@@ -1,16 +1,16 @@
 [package]
-name = "quiet_md"
-version = "0.2.0"
+name = "mark-view"
+version = "0.1.0"
 edition = "2024"
-description = "A fast, local-first rich text notes app for macOS and Windows, drawn with GPUI and compatible with Feishu DocxXML"
+description = "A fast, local-first Markdown viewer and editor for macOS and Windows, drawn with GPUI"
 license = "MIT"
 readme = "README.md"
 authors = ["s1dashu"]
 keywords = ["notes", "markdown", "editor", "gpui", "local-first"]
 categories = ["text-editors"]
 
-# `devtools`: the FDL_SCRIPT driver for tools/harness (`cargo build --release
-# --features devtools`). Off in release builds: shipped apps cannot be scripted.
+# Kept so historical `--features devtools` builds still resolve; the script
+# driver itself went with the library UI this fork dropped.
 [features]
 devtools = ["embed-xiaolai"]
 # `embed-xiaolai`: the board's CJK font (14 MB) compiled in instead of fetched
@@ -20,11 +20,11 @@ embed-xiaolai = []
 
 # `fdl_core` is the GPUI-free document engine; plain `cargo test` covers both.
 [workspace]
-members = ["crates/core", "crates/cli", "vendor/xim-ctext"]
+members = ["crates/core", "vendor/xim-ctext"]
 # vendor/zed holds path dependencies with self-contained manifests, not members.
 # vendor/xim-ctext is a member so its tests run (vendor/xim-ctext/README.md).
 exclude = ["vendor", "tools/vendor-sync"]
-default-members = [".", "crates/core", "crates/cli"]
+default-members = [".", "crates/core"]
 
 [dependencies]
 fdl_core = { path = "crates/core" }
@@ -52,10 +52,10 @@ resvg = { version = "0.45", default-features = false, features = ["text", "syste
 miniz_oxide = "0.9"
 # 设置's font lists read what each installed family is (src/font_classes.rs)
 ttf-parser = "0.25"
-minisign-verify = "0.3.0"
-sha2 = "0.10.9"
 log = "0.4"
 sys-locale = "0.3.2"
+# downloadable fonts are verified by SHA-256 (src/font_downloads.rs)
+sha2 = "0.10.9"
 jpeg-decoder = { version = "0.3", default-features = false }
 png = "0.18"
 icu_plurals = "2.4.0"
@@ -64,20 +64,8 @@ icu_locale_core = "2.4.0"
 # platform; its frames are shown with GPUI's `Window::paint_pixels`.
 vello_cpu = { version = "=0.3.0", default-features = false, features = ["std", "u8_pipeline", "multithreading"] }
 
-# The web build (wasm32, a live demo for the site) runs single-threaded on stable.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 gpui_platform = { path = "vendor/zed/crates/gpui_platform", features = ["font-kit", "wayland", "x11"] }
-
-[target.'cfg(target_family = "wasm")'.dependencies]
-gpui_platform = { path = "vendor/zed/crates/gpui_platform", default-features = false }
-gpui_web = { path = "vendor/zed/crates/gpui_web", default-features = false }
-futures = "0.3"
-uuid = { version = "1.28.0", features = ["v4", "js"] }
-sys-locale = { version = "0.3.2", features = ["js"] }
-wasm-bindgen = "0.2"
-web-sys = { version = "0.3", features = ["Window", "Navigator", "Location", "Document", "Element", "Request", "Response", "Url", "UrlSearchParams"] }
-js-sys = "0.3"
-wasm-bindgen-futures = "0.4"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 core-graphics = "0.24"
@@ -96,9 +84,6 @@ gpui_linux = { path = "vendor/zed/crates/gpui_linux" }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-registry = "0.5"
-# PDF and printing (printing.rs): WebView2, on the same `windows` as GPUI.
-webview2-com = "0.38"
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_Memory", "Win32_UI_Controls_Dialogs", "Win32_UI_WindowsAndMessaging"] }
 
 # GPUI is vendored from the Zed repository: an upstream snapshot plus our
 # patch series, kept in sync by tools/vendor-sync (vendor/PATCHES.md).
@@ -122,16 +107,6 @@ codegen-units = 1
 strip = "symbols"
 debug = "line-tables-only"
 split-debuginfo = "packed"
-
-# The web demo (web/build.sh): small over fast, then wasm-opt -Oz.
-[profile.web]
-inherits = "release"
-opt-level = "s"
-lto = "fat"
-codegen-units = 1
-strip = "symbols"
-debug = false
-panic = "abort"
 
 # `objc`'s msg_send! checks `feature = "cargo-clippy"`, which rustc no longer
 # knows about.

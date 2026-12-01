@@ -341,10 +341,12 @@ fn obtain(id: &str, fetch: bool) -> Result<Vec<&'static [u8]>, Option<String>> {
 /// running copies may fetch at once; the rename is atomic).
 fn download(f: &File, url: &str, path: &Path, testing: bool) -> Result<Vec<u8>, String> {
     let part = part_path(path);
-    // curl gets no path: see update::fetch_package.
+    let proto = if testing { "=https,http" } else { "=https" };
     let out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
     let keep = (|| {
-        let o = crate::update::curl_command(testing).args(["--max-time", "1800", url]).stdin(std::process::Stdio::null())
+        let o = std::process::Command::new("curl")
+            .args(["-fsSL", "--proto", proto, "--proto-redir", proto, "--connect-timeout", "15", "--max-time", "1800", url])
+            .stdin(std::process::Stdio::null())
             .stdout(out).stderr(std::process::Stdio::piped()).output().map_err(|e| format!("curl: {e}"))?;
         if !o.status.success() { return Err(String::from_utf8_lossy(&o.stderr).trim().to_string()); }
         let b = std::fs::read(&part).map_err(|e| e.to_string())?;

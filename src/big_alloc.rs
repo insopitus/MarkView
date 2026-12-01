@@ -2,7 +2,7 @@
 //! when freed, as on Windows (whose heap does this itself). The system
 //! allocators here keep freed large blocks dirty for reuse: a decoded photo,
 //! or a decode's scratch rows, stayed in the footprint long after its image
-//! was gone (docs/MEMORY.md).
+//! was gone.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::ffi::c_void;

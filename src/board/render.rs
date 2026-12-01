@@ -16,7 +16,7 @@
 //! image; the frame is reused
 //! while scene, view and theme stay the same. Both draw from the same
 //! caches (display list, bounds, frame clip) and the same paint order,
-//! kept while the scene is unchanged (tools/perf/board-results.md).
+//! kept while the scene is unchanged.
 //!
 //! Colors go through upstream's dark-mode filter in the dark theme
 //! (`color`, `paint_color`: `color::apply_dark_mode_filter`, as Excalidraw
@@ -66,10 +66,10 @@ fn backend() -> Backend {
     static B: LazyLock<Backend> = LazyLock::new(|| match std::env::var("FDL_BOARD_RENDER").as_deref() { Ok("gpui") => Backend::Gpui, Ok("vello") => Backend::Vello, _ => Backend::Auto });
     *B
 }
-/// `FDL_BOARD_PROF`: print each paint's backend, element count and times (tools/perf/board_bench.py).
+/// `FDL_BOARD_PROF`: print each paint's backend, element count and times.
 fn profiling() -> bool { static P: LazyLock<bool> = LazyLock::new(|| std::env::var_os("FDL_BOARD_PROF").is_some()); *P }
 /// Auto: vello from this many visible elements on, back to GPUI below
-/// `VELLO_BELOW` (tools/perf/board-results.md); thumbnails from `THUMB_VELLO`.
+/// `VELLO_BELOW`; thumbnails from `THUMB_VELLO`.
 /// Measured on macOS; vello's fixed cost per frame is higher on Windows.
 #[cfg(target_os = "macos")]
 const VELLO_ABOVE: usize = 600;

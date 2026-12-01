@@ -67,10 +67,21 @@ pub struct Prop {
 /// The system families generic CSS names resolve to (the platform's own, not
 /// the reader's 界面字体: the note's default must not follow the chrome's).
 pub const SYSTEM: &str = crate::theme::SYSTEM_FONT;
-#[cfg(not(any(target_os = "linux", target_family = "wasm")))]
+#[cfg(target_vendor = "apple")]
 pub const SYSTEM_MONO: &str = ".AppleSystemUIFontMonospaced";
-#[cfg(any(target_os = "linux", target_family = "wasm"))]
+#[cfg(not(target_vendor = "apple"))]
 pub const SYSTEM_MONO: &str = crate::theme::MONO_FONT;
+
+/// A macOS-only monospace name (Menlo, SF Mono) becomes this platform's own
+/// monospace: a missing family would otherwise fall back to the UI face.
+fn portable_mono(family: &'static str) -> &'static str {
+    if cfg!(target_vendor = "apple") { return family }
+    if family.eq_ignore_ascii_case("menlo") || family.eq_ignore_ascii_case("sf mono") || family.eq_ignore_ascii_case("sfmono-regular") {
+        SYSTEM_MONO
+    } else {
+        family
+    }
+}
 
 pub static PROPS: LazyLock<Vec<Prop>> = LazyLock::new(|| {
     use Def::*;
@@ -264,10 +275,13 @@ impl Style {
         }
     }
     pub fn font(&self, key: &str) -> &'static str {
-        match self.values.get(key) {
+        let family = match self.values.get(key) {
             Some(Val::F(f)) => f,
             _ => match self.def(key) { Def::Family(f) => f, _ => SYSTEM },
-        }
+        };
+        // Menlo and SF Mono are macOS names; elsewhere their absence would
+        // fall back to the UI face (code drawn as prose).
+        if key == "pre.font" { portable_mono(family) } else { family }
     }
     pub fn line(&self, key: &str) -> LineStyle {
         match self.values.get(key) {
@@ -322,7 +336,7 @@ pub const BUNDLED: [(&str, &str); 4] = [
 ];
 
 static THEMES: RwLock<Vec<Theme>> = RwLock::new(Vec::new());
-static ERRORS: RwLock<Vec<String>> = RwLock::new(Vec::new());
+
 static ACTIVE: AtomicPtr<Style> = AtomicPtr::new(std::ptr::null_mut());
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 static PLAIN: LazyLock<Style> = LazyLock::new(|| Style::plain(false));
@@ -427,13 +441,8 @@ pub fn generation() -> u64 { GENERATION.load(Ordering::Relaxed) }
 /// Something every theme draws changed (light / dark).
 pub fn touch() { GENERATION.fetch_add(1, Ordering::Relaxed); }
 pub fn themes() -> std::sync::RwLockReadGuard<'static, Vec<Theme>> { THEMES.read().unwrap() }
-/// Files that could not be read at all, from the last load.
-pub fn errors() -> Vec<String> { ERRORS.read().unwrap().clone() }
-/// The themes folder: the top-level folder in front's (W21), else this computer's.
-pub fn dir() -> PathBuf {
-    let root = crate::store::Store::active_dir();
-    if root.join(crate::store::INTERNAL).exists() { crate::store::Store::themes_dir_of(&root) } else { crate::store::Store::settings_dir().join("themes") }
-}
+/// The themes folder: this computer's, beside its settings.
+pub fn dir() -> PathBuf { crate::store::Store::settings_dir().join("themes") }
 
 // ---- CSS
 
@@ -808,9 +817,9 @@ pub fn load(selected: &str, all: bool, font_source: impl FnOnce() -> Vec<String>
             }
         }
     }
+    for e in &errors { log::warn!("theme: {e}"); }
     ALL_LOADED.store(all, Ordering::Relaxed);
     *THEMES.write().unwrap() = list;
-    *ERRORS.write().unwrap() = errors;
     select(selected);
 }
 
@@ -961,6 +970,18 @@ const FEISHU_DESCRIPTION: &str = "飞书文档的正文样式：16 / 26，标题
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mac_mono_names_fall_back_on_this_platform() {
+        use super::{SYSTEM_MONO, portable_mono};
+        if cfg!(target_vendor = "apple") {
+            assert_eq!(portable_mono("Menlo"), "Menlo");
+        } else {
+            assert_eq!(portable_mono("Menlo"), SYSTEM_MONO);
+            assert_eq!(portable_mono("SF Mono"), SYSTEM_MONO);
+            assert_eq!(portable_mono("Consolas"), "Consolas");
+        }
+    }
+
     #[test]
     fn doc_zoom_steps() {
         use super::{doc_pref_for, doc_zoom_step as z};

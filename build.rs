@@ -1,5 +1,5 @@
 //! Embed the files under assets/ that the app reads into the binary (see
-//! src/assets.rs); SKIP lists the rest. The guides are core's (crates/core/build.rs).
+//! src/assets.rs); SKIP lists the rest.
 
 use std::fmt::Write;
 use std::path::Path;
@@ -8,10 +8,8 @@ fn main() {
     // The bundled emoji font is for Linux only: macOS and Windows have color emoji fonts GPUI draws.
     let linux = matches!(std::env::var("CARGO_CFG_TARGET_OS").as_deref(), Ok("linux" | "freebsd"));
     // Xiaolai (14 MB) is fetched the first time a board needs it (src/font_downloads.rs);
-    // `embed-xiaolai` (with `devtools`) keeps it in for tests and screenshots. The
-    // site's live demo never has it: boards there draw CJK with the fallbacks.
-    let web = std::env::var("CARGO_CFG_TARGET_FAMILY").is_ok_and(|f| f.split(',').any(|f| f == "wasm"));
-    let xiaolai = std::env::var_os("CARGO_FEATURE_EMBED_XIAOLAI").is_some() && !web;
+    // `embed-xiaolai` (with `devtools`) keeps it in for tests.
+    let xiaolai = std::env::var_os("CARGO_FEATURE_EMBED_XIAOLAI").is_some();
     let skip: Vec<&str> = SKIP.iter().copied().chain((!linux).then_some("fonts/emoji/")).chain((!xiaolai).then_some("fonts/excalidraw/Xiaolai-Regular.ttf.zlib")).collect();
     embed("assets", "assets.rs", &skip);
     // rc.exe comes with the MSVC toolchain; the windows-gnu target is only type-checked (CI's quick job), never shipped.
@@ -21,7 +19,7 @@ fn main() {
 fn windows_resources() {
     let root = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
-    let icon = root.join("assets/branding/app-icon.ico").to_string_lossy().replace('\\', "/");
+    let icon = root.join("assets/app-icons/128x128@2x.ico").to_string_lossy().replace('\\', "/");
     let version = std::env::var("CARGO_PKG_VERSION").unwrap();
     let numbers = format!("{},0", version.replace('.', ","));
     let rc = format!(r#"1 ICON "{icon}"
@@ -35,11 +33,11 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "Quiet\0"
+      VALUE "FileDescription", "MarkView\0"
       VALUE "FileVersion", "{version}\0"
-      VALUE "ProductName", "Quiet\0"
+      VALUE "ProductName", "MarkView\0"
       VALUE "ProductVersion", "{version}\0"
-      VALUE "OriginalFilename", "quiet_md.exe\0"
+      VALUE "OriginalFilename", "mark-view.exe\0"
     END
   END
   BLOCK "VarFileInfo"
@@ -48,18 +46,18 @@ BEGIN
   END
 END
 "#);
-    let source = out.join("quiet-md.rc");
-    let resource = out.join("quiet-md.res");
+    let source = out.join("mark-view.rc");
+    let resource = out.join("mark-view.res");
     std::fs::write(&source, rc).unwrap();
     let status = std::process::Command::new("rc.exe").arg("/nologo").arg("/fo").arg(&resource).arg(&source).status().expect("Windows SDK rc.exe is required; build from a Visual Studio developer shell");
     assert!(status.success(), "Windows resource compilation failed");
-    println!("cargo:rustc-link-arg-bin=quiet_md={}", resource.display());
+    println!("cargo:rustc-link-arg-bin=mark-view={}", resource.display());
 }
 
 /// Files under assets/ the binary never reads: source art, the preview's dev
-/// icon (scripts/preview.sh), the Windows icon (linked as a resource below and
-/// used by the installer), themes (`include_str!` in src/themes.rs) and notes.
-const SKIP: &[&str] = &["branding/hamster-source.png", "branding/quiet-q/", "branding/app-icon-dev.png", "branding/app-icon.ico", "themes/"];
+/// icon, the Windows icon (linked as a resource below and used by the
+/// installer), themes (`include_str!` in src/themes.rs) and notes.
+const SKIP: &[&str] = &["branding/hamster-source.png", "branding/quiet-q/", "branding/app-icon-dev.png", "branding/app-icon.ico", "app-icons/128x128@2x.ico", "themes/"];
 
 fn embed(source: &str, output: &str, skip: &[&str]) {
     // Read at run time: a compile-time path goes stale when the checkout moves.

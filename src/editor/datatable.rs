@@ -110,7 +110,6 @@ impl Editor {
                 // 笔记 cells: the workspace opens, lists and keeps the notes
                 TableEvent::OpenNote(doc) => cx.emit(EditorEvent::OpenDoc(doc.clone())),
                 TableEvent::LibraryChanged => cx.emit(EditorEvent::LibraryChanged),
-                TableEvent::NoteSaved(n) => cx.emit(EditorEvent::NoteSaved(n.clone())),
             });
             self.datatables.views.insert(id, (view, sub));
         }

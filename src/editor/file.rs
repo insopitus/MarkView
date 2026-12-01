@@ -365,7 +365,7 @@ impl R<'_> {
         // (the first click selected it; asked twice, that window only comes forward).
         let open_on_click = {
             let p = path.clone();
-            let own = p.as_deref().is_some_and(crate::local_files::opens_here);
+            let own = p.as_deref().is_some_and(crate::files::opens_here);
             cx.listener(move |e: &mut Editor, ev: &MouseDownEvent, window, cx| {
                 if (ev.click_count == 1 || own && ev.click_count == 2) && !ev.modifiers.shift && (e.read_only || e.active_file(e.focus.is_focused(window)) == Some(id)) {
                     cx.stop_propagation();
@@ -645,7 +645,7 @@ impl Editor {
     /// its own, where it is; any other as `preview_file`.
     pub(super) fn open_file(&mut self, p: Option<&Path>, cx: &mut Context<Self>) {
         match p.filter(|p| p.fs_is_file()) {
-            Some(p) if crate::local_files::opens_here(p) => cx.emit(super::view::EditorEvent::OpenFile(p.to_path_buf())),
+            Some(p) if crate::files::opens_here(p) => cx.emit(super::view::EditorEvent::OpenFile(p.to_path_buf())),
             _ => self.preview_file(p, cx),
         }
     }
@@ -656,7 +656,7 @@ impl Editor {
             // Quick Look is the Mac's (`qlmanage`); elsewhere the system's own app for the file, or
             // the file shown in its folder when opening it would run a program
             Some(p) if cfg!(target_os = "macos") || crate::devtools::scripted() || cfg!(target_family = "wasm") => quick_look(p),
-            Some(p) if crate::local_files::runs_program(p) => cx.reveal_path(p),
+            Some(p) if crate::files::runs_program(p) => cx.reveal_path(p),
             Some(p) => cx.open_with_system(p),
             None => self.toast(crate::settings::tr("文件已移走或删除", "The file was moved or deleted"), cx),
         }

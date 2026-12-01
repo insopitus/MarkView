@@ -6,13 +6,13 @@
 //! saved through the library like any document), and the notes that go to
 //! the 回收站 with their records and come back with undo.
 //!
-//! The library is reached through `SharedStore` (the app's global); the
-//! workspace hears what changed through `TableEvent`.
+//! This build has no library behind a table: 笔记 cells are read-only text.
+//! The picker and the 记录详情 note editor remain for the UI, but they find no
+//! documents to point at and write nothing.
 
 use super::style::*;
 use super::*;
-use crate::editor::view::{Editor, EditorEvent};
-use crate::shared_store::SharedStore;
+use crate::editor::view::Editor;
 use crate::ui::ui_text;
 
 fn label(s: &str) -> String { crate::settings::label(s) }
@@ -32,6 +32,7 @@ pub(crate) struct NoteInfo {
 /// 「<表名> · 笔记」, made when the first one is; a table still in a folder of its own name (as
 /// older builds kept it, its 正文) keeps its notes there.
 #[derive(Clone)]
+#[allow(dead_code)]
 pub(crate) struct Place { top: PathBuf, key: String, rel: String, table_parent: Option<String>, notes: String, parent: Option<String> }
 
 /// The folder beside table `rel` its notes go in: 「书单 · 笔记」 for `书单.sqlite`; the table's own
@@ -104,105 +105,21 @@ impl NotesUi {
     pub fn unseen(&self) -> bool { self.place.is_none() && self.index.is_empty() }
 }
 
-fn store(cx: &App) -> Option<SharedStore> { cx.has_global::<SharedStore>().then(|| cx.global::<SharedStore>().clone()) }
-
-/// A path as the library writes them.
-fn slashed(p: &Path) -> String { p.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/") }
-
-fn place(v: &TableView, cx: &App) -> Option<Place> {
-    // a table of its own in the library: not one kept inside a page (`.assets`), not a version being looked at
-    if !v.standalone { return None; }
-    let st = v.state.read(cx);
-    if st.read_only { return None; }
-    let store = store(cx)?;
-    let key = store.folder_of_path(&st.path)?;
-    let top = store.top_path(&key)?;
-    let rel = slashed(st.path.strip_prefix(&top).ok()?);
-    if rel.split('/').any(|p| p.starts_with('.')) { return None; }
-    let table_parent = store.listed(|tops| tops.iter().flat_map(|r| &r.1).find(|e| e.meta.rel == rel && e.meta.folder.is_none()).and_then(|e| e.meta.parent.clone()));
-    // the notes folder as it is now: where the table's notes are already (a table renamed keeps
-    // using the folder its notes are in), else beside it by its name
-    let suffix = format!(" · {}", notes_word());
-    let own_dir = |n: &str| n.rsplit_once('/').map(|(d, _)| d.to_string()).filter(|d| d.ends_with(&suffix));
-    let in_cells = || st.doc.base.table(v.table).and_then(|t| t.fields.iter().filter(|f| f.ty == FieldType::Note)
-        .find_map(|f| t.records.iter().find_map(|r| match r.get(f.id) { Value::Text(href) => field::note_rel(&rel, href).and_then(|n| own_dir(&n)), _ => None })));
-    let notes = v.notes.mine.values().find_map(|n| own_dir(n)).or_else(in_cells).unwrap_or_else(|| notes_dir(&rel));
-    let parent = store.listed(|tops| tops.iter().filter(|r| r.0 == key).flat_map(|r| &r.1).find(|e| e.meta.folder.is_some() && e.meta.rel == notes).map(|e| e.id.clone()));
-    Some(Place { top, key, rel, table_parent, notes, parent })
-}
+/// No library means no place to keep a table's notes.
+fn place(_: &TableView, _: &App) -> Option<Place> { None }
 
 /// Where a new note goes: the table's notes folder (`Place::notes`), made now beside the table when it
 /// isn't there yet. The table itself stays where it is.
-pub(crate) fn ensure_folder(v: &mut TableView, cx: &mut Context<TableView>) -> Option<Place> {
-    let mut h = place(v, cx)?;
-    if h.parent.is_some() { return Some(h) }
-    let mut store = store(cx)?;
-    let name = h.notes.rsplit('/').next().unwrap_or(&h.notes).to_string();
-    // at the top of its top-level folder, the folder goes in that one's row
-    let parent = h.table_parent.clone().unwrap_or_else(|| crate::shared_store::top_row(&h.key));
-    match store.create_folder(&name, Some(&parent)) {
-        Ok(id) => {
-            h.parent = Some(id.clone());
-            // the name it got (a taken one is numbered): where the notes are written from now
-            if let Some(path) = store.file_path(&id) && let Ok(rel) = path.strip_prefix(&h.top) { h.notes = slashed(rel); }
-            cx.emit(TableEvent::LibraryChanged);
-        }
-        Err(e) => { log::error!("笔记文件夹没能建立: {e:#}"); return None; }
-    }
-    v.notes.place = Some(h.clone());
-    Some(h)
-}
+pub(crate) fn ensure_folder(_: &mut TableView, _: &mut Context<TableView>) -> Option<Place> { None }
 
 /// 笔记 columns can be added here: a table that is a file of the library.
 pub(crate) fn allowed(v: &TableView, cx: &App) -> bool { place(v, cx).is_some() }
 
 /// Look at the library again: the documents a cell can point at, and cells
 /// whose note was renamed or moved follow it.
-pub(crate) fn refresh(v: &mut TableView, cx: &mut Context<TableView>) {
-    let Some(h) = place(v, cx) else { v.notes.place = None; return };
-    let Some(store) = store(cx) else { return };
-    let key = store.folder_of_path(&h.top.join(&h.rel));
-    let mut index = HashMap::new();
-    store.listed(|tops| {
-        for e in tops.iter().filter(|r| Some(&r.0) == key.as_ref()).flat_map(|r| &r.1) {
-            if e.meta.folder.is_some() || e.meta.local() || e.meta.kind != crate::store::DocKind::Doc || e.meta.rel.is_empty() { continue; }
-            index.insert(e.meta.rel.clone(), NoteInfo { id: e.id.clone(), title: e.title.clone(), empty: e.body.trim().is_empty() });
-        }
-    });
-    // the note being edited is ahead of the list
-    if let Some(o) = &v.notes.open {
-        let doc = &o.editor.read(cx).core.doc;
-        if let Some(n) = index.values_mut().find(|n| n.id == o.id) { n.title = doc.title.text.clone(); n.empty = doc.plain_text().trim().is_empty(); }
-    }
-    let changed = index.len() != v.notes.index.len() || index.iter().any(|(k, n)| v.notes.index.get(k).is_none_or(|o| o.id != n.id || o.title != n.title || o.empty != n.empty));
-    let by_id: HashMap<&str, &str> = index.iter().map(|(rel, n)| (n.id.as_str(), rel.as_str())).collect();
-    // our notes renamed or moved elsewhere (the sidebar) are still ours, where they are now
-    for (id, rel) in v.notes.mine.iter_mut() { if let Some(now) = by_id.get(id.as_str()).filter(|now| **now != rel.as_str()) { *rel = now.to_string(); } }
-    // cells whose note is elsewhere now, and what every cell points at
-    let tid = v.table;
-    let mut moved = vec![];
-    let mut ids = HashMap::new();
-    if let Some(t) = v.state.read(cx).doc.base.table(tid) {
-        for f in t.fields.iter().filter(|f| f.ty == FieldType::Note) {
-            for r in &t.records {
-                let Value::Text(href) = r.get(f.id) else { continue };
-                let cell = (r.id, f.id);
-                let at = field::note_rel(&h.rel, href);
-                match at.as_deref().and_then(|rel| index.get(rel)) {
-                    Some(n) => { ids.insert(cell, n.id.clone()); }
-                    // not where the cell says: where the document it was is now
-                    None => if let Some(rel) = v.notes.ids.get(&cell).and_then(|id| by_id.get(id.as_str()).map(|rel| (id, *rel))) {
-                        ids.insert(cell, rel.0.clone());
-                        moved.push((r.id, f.id, Value::Text(field::note_href(&h.rel, rel.1))));
-                    },
-                }
-            }
-        }
-    }
-    v.notes.ids = ids;
-    v.notes.place = Some(h);
-    if changed { v.notes.index = Rc::new(index); cx.notify(); }
-    if !moved.is_empty() { v.edit(cx, |d| d.set_cells(tid, moved)); }
+pub(crate) fn refresh(v: &mut TableView, _: &mut Context<TableView>) {
+    v.notes.place = None;
+    if !v.notes.index.is_empty() { v.notes.index = Rc::new(HashMap::new()); }
 }
 
 /// What a 笔记 cell points at. None: nothing where it says (找不到笔记).
@@ -263,69 +180,17 @@ fn create(v: &mut TableView, cell: CellId, window: &mut Window, cx: &mut Context
 
 /// A new note beside the table, titled as the record is, for an empty cell. Undo empties the cell
 /// again and the note goes to the 回收站 (`after_history`).
-fn make(v: &mut TableView, h: &Place, cell: CellId, title: &str, cx: &mut Context<TableView>) -> Option<String> {
-    let mut store = store(cx)?;
-    let mut doc = crate::model::Document::default();
-    let title = title.trim();
-    doc.title = crate::model::RichText::plain(if title.is_empty() { label("未命名文档") } else { title.to_string() });
-    let made = store.create_from_in(&doc, h.parent.as_deref()).and_then(|id| {
-        let path = store.file_path(&id).ok_or_else(|| anyhow::anyhow!("no file"))?;
-        Ok((id, slashed(path.strip_prefix(&h.top)?)))
-    });
-    let (id, rel) = match made {
-        Ok(m) => m,
-        Err(e) => { log::error!("笔记没能建立: {e:#}"); return None; }
-    };
-    let tid = v.table;
-    v.edit(cx, |d| d.set_cells(tid, vec![(cell.0, cell.1, Value::Text(field::note_href(&h.rel, &rel)))]));
-    v.notes.mine.insert(id.clone(), rel.clone());
-    v.notes.ids.insert(cell, id.clone());
-    // known at once, before the library is listed again
-    let mut index = (*v.notes.index).clone();
-    index.insert(rel, NoteInfo { id: id.clone(), title: doc.title.text.clone(), empty: true });
-    v.notes.index = Rc::new(index);
-    cx.emit(TableEvent::LibraryChanged);
-    Some(id)
-}
+fn make(_: &mut TableView, _: &Place, _: CellId, _: &str, _: &mut Context<TableView>) -> Option<String> { None }
 
 /// Show document `id` in 记录详情 as `cell`'s note.
-fn show(v: &mut TableView, cell: CellId, id: &str, window: &mut Window, cx: &mut Context<TableView>) {
-    if v.notes.open.as_ref().is_some_and(|o| o.cell == cell && o.id == id) { return; }
-    close(v, cx);
-    let Some(store) = store(cx) else { return };
-    // Open elsewhere already (a window's page, another 记录详情): its live state, its save baseline (#488).
-    let peer = crate::app::Workspace::showing(id, cx).into_iter().map(|(_, e)| e).chain(editors(id, None)).next();
-    let doc = match store.load_for_edit(id, peer.is_some()) {
-        Ok(d) => d,
-        Err(e) => { log::error!("笔记打不开 {id}: {e:#}"); return; }
-    };
-    let meta = store.listed(|tops| tops.iter().flat_map(|r| &r.1).find(|e| e.id == id).map(|e| e.meta.clone()));
-    let editor = cx.new(|cx| {
-        let mut e = Editor::new(doc, meta.as_ref().map_or_else(crate::time::now, |m| m.modified), Default::default(), window, cx);
-        if let Some(m) = &meta { e.created = m.created; }
-        // the panel is narrow: no outline beside the text
-        e.cat_pinned = false;
-        e
-    });
-    if let Some(p) = peer { let core = p.read(cx).core.clone(); editor.update(cx, |e, cx| e.receive_document(&core, cx)); }
-    OPEN.with(|o| o.borrow_mut().push((id.to_string(), editor.downgrade())));
-    let sub = cx.subscribe_in(&editor, window, |v, _, ev: &EditorEvent, _, cx| match ev {
-        EditorEvent::Changed => changed(v, cx),
-        EditorEvent::Save => save(v, cx),
-        EditorEvent::OpenDoc(id) | EditorEvent::OpenDocAt(id, _) => { save(v, cx); cx.emit(TableEvent::OpenNote(id.clone())); }
-        _ => {}
-    });
-    v.notes.open = Some(OpenNote { cell, id: id.to_string(), editor, dirty: false, save: None, _sub: sub });
-    cx.notify();
-}
+fn show(_: &mut TableView, _: CellId, _: &str, _: &mut Window, _: &mut Context<TableView>) {}
 
 /// The note was edited: saved a moment after the last change.
 fn changed(v: &mut TableView, cx: &mut Context<TableView>) {
     let Some(o) = v.notes.open.as_mut() else { return };
     o.dirty = true;
-    // The windows and other 记录详情 showing it follow at once.
+    // Other 记录详情 showing it follow at once.
     let (id, core) = (o.id.clone(), o.editor.read(cx).core.clone());
-    crate::app::Workspace::mirror_note(&id, &core, cx);
     for e in editors(&id, Some(&o.editor)) { e.update(cx, |e, cx| e.receive_document(&core, cx)); }
     o.save = Some(cx.spawn(async move |this, cx| {
         cx.background_executor().timer(Duration::from_millis(800)).await;
@@ -337,44 +202,16 @@ fn changed(v: &mut TableView, cx: &mut Context<TableView>) {
 /// Write the open note now, if it changed. Its file is named after its title: a new title moves
 /// it, and the cell follows.
 pub(crate) fn save(v: &mut TableView, cx: &mut Context<TableView>) {
-    let Some(o) = v.notes.open.as_mut().filter(|o| o.dirty) else { return };
+    let Some(o) = v.notes.open.as_mut() else { return };
     o.save = None;
-    let (id, cell, editor) = (o.id.clone(), o.cell, o.editor.clone());
-    let Some(store) = store(cx) else { return };
-    let doc = editor.read(cx).core.doc.clone();
-    match store.with(Some(&id), |s| s.save_editor(&id, &doc)) {
-        Ok(meta) => {
-            if let Some(o) = v.notes.open.as_mut() { o.dirty = false; }
-            editor.update(cx, |e, _| e.modified = meta.modified);
-            // the cell follows the file; the index is put right at once so the cell never reads 找不到笔记 in between
-            if let Some(h) = v.notes.place.clone() {
-                let mut index = (*v.notes.index).clone();
-                index.retain(|_, n| n.id != id);
-                index.insert(meta.rel.clone(), NoteInfo { id: id.clone(), title: doc.title.text.clone(), empty: doc.plain_text().trim().is_empty() });
-                v.notes.index = Rc::new(index);
-                if let Some(rel) = v.notes.mine.get_mut(&id) { *rel = meta.rel.clone(); }
-                let (tid, href) = (v.table, field::note_href(&h.rel, &meta.rel));
-                let stale = v.state.read(cx).doc.base.table(tid).and_then(|t| t.record(cell.0)).is_some_and(|r| matches!(r.get(cell.1), Value::Text(old) if *old != href));
-                if stale { v.edit(cx, |d| d.set_cells(tid, vec![(cell.0, cell.1, Value::Text(href))])); }
-            }
-            let saved = NoteSaved { id, title: doc.title.text.clone(), icon: doc.icon.clone(), body: doc.plain_text().into(), meta };
-            store.update_listed(&saved.id, |e| { (e.title, e.icon, e.body) = (saved.title.clone(), saved.icon.clone(), saved.body.clone()); e.meta.rel = saved.meta.rel.clone(); e.meta.modified = saved.meta.modified; });
-            cx.emit(TableEvent::NoteSaved(Box::new(saved)));
-        }
-        Err(e) => log::error!("笔记保存失败 {id}: {e:#}"),
-    }
+    o.dirty = false;
     cx.notify();
 }
 
 /// Leave the open note (another record, the panel closed): saved first.
 pub(crate) fn close(v: &mut TableView, cx: &mut Context<TableView>) {
     save(v, cx);
-    if let Some(o) = v.notes.open.take() {
-        // The baseline stays while a window or another 记录详情 shows it.
-        let shown = !crate::app::Workspace::showing(&o.id, cx).is_empty() || !editors(&o.id, Some(&o.editor)).is_empty();
-        if !shown && let Some(store) = store(cx) { store.forget_loaded(&o.id); }
-        cx.notify();
-    }
+    if v.notes.open.take().is_some() { cx.notify(); }
 }
 
 /// 整页打开: the note over the whole pane, as any document.
@@ -528,14 +365,14 @@ pub(crate) fn pane(v: &TableView, rec: RecId, cx: &Context<TableView>) -> Option
             .on_click(cx.listener(|v, _, window, cx| record::close(v, window, cx))))
         .child(sep())
         .child(div().min_w_0().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(Theme::text()).overflow_hidden().whitespace_nowrap().text_ellipsis().child(ui_text(title)));
-    let actions = div().flex_none().h(px(crate::app::HEADER_ACTIONS_H)).flex().items_center().gap(px(4.))
+    let actions = div().flex_none().h(px(crate::layout::HEADER_ACTIONS_H)).flex().items_center().gap(px(4.))
         .child(seg("tb-note-point", "link").tip(&label("指向已有笔记"), None).on_click(cx.listener(move |v, ev: &ClickEvent, window, cx| {
             let p = ev.position();
             open_pick(v, cell, point(p.x - px(280.), p.y + px(18.)), false, window, cx);
         })))
         .child(seg("tb-note-full", "expand").tip(&label("整页打开"), None).on_click(cx.listener(move |v, _, _, cx| open_full(v, id.clone(), cx))))
         .child(seg("tb-rec-close", "x").tip(&label("关闭"), None).on_click(cx.listener(|v, _, window, cx| record::close(v, window, cx))));
-    let head = div().id("tb-note-head").flex_none().h(px(crate::app::HEADER_H)).pl(px(18.)).pr(px(crate::ui::header_right_inset())).flex().items_center()
+    let head = div().id("tb-note-head").flex_none().h(px(crate::layout::HEADER_H)).pl(px(18.)).pr(px(crate::ui::header_right_inset())).flex().items_center()
         .child(crumbs).child(div().flex_1().min_w(px(16.))).child(actions);
     Some(div().flex_1().min_h_0().flex().flex_col()
         .child(head)
@@ -604,19 +441,7 @@ fn finish(v: &mut TableView, records: Vec<RecId>, fields: Vec<FieldId>, notes: b
 }
 
 /// Send notes to the 回收站, remembering them for undo.
-fn trash(v: &mut TableView, ids: Vec<String>, cx: &mut Context<TableView>) {
-    let Some(store) = store(cx) else { return };
-    let mut index = (*v.notes.index).clone();
-    for id in ids {
-        let Some(rel) = index.iter().find(|(_, n)| n.id == id).map(|(rel, _)| rel.clone()) else { continue };
-        match store.with(Some(&id), |s| s.delete(&id, None)) {
-            Ok(()) => { index.remove(&rel); v.notes.mine.insert(id.clone(), rel); v.notes.gone.insert(id); }
-            Err(e) => log::error!("笔记没能移进回收站 {id}: {e:#}"),
-        }
-    }
-    v.notes.index = Rc::new(index);
-    cx.emit(TableEvent::LibraryChanged);
-}
+fn trash(_: &mut TableView, _: Vec<String>, _: &mut Context<TableView>) {}
 
 /// The document a 笔记 cell points at, by id: the one at its path; else the one the cell was last
 /// seen at (renamed or moved since, the cell not yet following); else a note of ours in the 回收站
@@ -661,33 +486,7 @@ fn history_moves(n: &NotesUi, before: &HashSet<String>, after: &HashSet<String>)
 /// After undo or redo (`before`: `pointed` as it was): a note this view made or sent to the 回收站
 /// goes there with the step that took its last cell away, and comes back with the one that
 /// points a cell at it again.
-pub(crate) fn after_history(v: &mut TableView, before: HashSet<String>, cx: &mut Context<TableView>) {
-    if v.notes.mine.is_empty() { return; }
-    let Some(mut store) = store(cx) else { return };
-    let mut changed = false;
-    let (back, away) = history_moves(&v.notes, &before, &pointed(v, cx));
-    for id in back {
-        match store.restore(&id) {
-            Ok(_) => { v.notes.gone.remove(&id); changed = true; }
-            Err(e) => log::error!("笔记没能从回收站恢复 {id}: {e:#}"),
-        }
-    }
-    if !away.is_empty() {
-        if v.notes.open.as_ref().is_some_and(|o| away.contains(&o.id)) { close(v, cx); }
-        for id in away {
-            match store.with(Some(&id), |s| s.delete(&id, None)) {
-                Ok(()) => { v.notes.gone.insert(id); changed = true; }
-                Err(e) => log::error!("笔记没能移进回收站 {id}: {e:#}"),
-            }
-        }
-    }
-    if changed {
-        // the lists are read again by the workspace; ours follows from them on the next look
-        cx.emit(TableEvent::LibraryChanged);
-        let this = cx.weak_entity();
-        cx.defer(move |cx| { let _ = this.update(cx, refresh); });
-    }
-}
+pub(crate) fn after_history(_: &mut TableView, _: HashSet<String>, _: &mut Context<TableView>) {}
 
 /// 「删除字段/列？」 with what goes (the field's data in so many records), and 「同时删除笔记？」 when the
 /// records or fields about to go have notes of the table's own.

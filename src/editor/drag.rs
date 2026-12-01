@@ -9,7 +9,7 @@ use super::render::{Env, Item, R, TOP, flattens, margins, visible_with_gaps};
 use super::view::Editor;
 use crate::model::*;
 use crate::feishu_theme::{self as theme, Theme};
-use crate::sidebar_drag::{Fade, QUICK, Spring};
+use crate::anim::{Fade, QUICK, Spring};
 use gpui::{prelude::FluentBuilder, *};
 use rustc_hash::FxHashMap;
 use std::cell::{Cell, RefCell};
@@ -676,7 +676,7 @@ impl Editor {
                         .bottom_0()
                         .left(px(-PAD))
                         .right(px(-PAD))
-                        .rounded(px(crate::sidebar::ROW_R))
+                        .rounded(px(crate::layout::ROW_R))
                         .bg(crate::theme::Theme::sidebar_drop_slot().opacity(a.unit()))
                         .child(canvas(move |b, _, _| at.set(Some(b)), |_, _, _, _| {}).size_full()),
                 ),
@@ -948,7 +948,7 @@ impl Editor {
             let [x, y, w, h] = s.p;
             layer = layer.child(
                 rect(Bounds { origin: point(px(x), px(y)), size: size(px(w), px(h)) })
-                    .rounded(px(crate::sidebar::ROW_R))
+                    .rounded(px(crate::layout::ROW_R))
                     .bg(crate::theme::Theme::sidebar_drop_slot().opacity(a.unit())),
             );
         }
@@ -1008,7 +1008,7 @@ impl Editor {
             .absolute()
             .size_full()
             .overflow_hidden()
-            .rounded(px(crate::sidebar::ROW_R))
+            .rounded(px(crate::layout::ROW_R))
             .bg(crate::theme::raised(Theme::bg_body()))
             .shadow(crate::design::shadow::toast())
             .child(col);

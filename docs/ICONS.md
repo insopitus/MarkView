@@ -16,9 +16,9 @@ Project-drawn icons that sit beside Nucleo ones (the shell, the block handle, th
 
 Each project-drawn file opens with a comment beginning 本项目绘制 that says what it shows.
 
-## `assets/icons/`: 82 Nucleo icons
+## `assets/icons/`: 83 Nucleo icons
 
-Nucleo UI Outline 18, UI Fill 18 and UI Essential Outline 18, under the project’s commercial Nucleo licence (up to 100 icons in an open-source project). 82 files draw on 73 distinct Nucleo icons: several names reuse one icon (for example `code` and `braces` are both Code, `doc` and `file-text` both FileContent). They are excluded from the MIT licence and may not be extracted into an icon set.
+Nucleo UI Outline 18, UI Fill 18 and UI Essential Outline 18, under the project’s commercial Nucleo licence (up to 100 icons in an open-source project). 83 files draw on 74 distinct Nucleo icons: several names reuse one icon (for example `code` and `braces` are both Code, `doc` and `file-text` both FileContent). They are excluded from the MIT licence and may not be extracted into an icon set.
 
 Checked 2026-11-24 against the official packages `nucleo-ui-outline-18` 1.5.0 and `nucleo-ui-essential-outline-18` 1.1.8 by comparing the drawn shapes.
 
@@ -84,6 +84,7 @@ Checked 2026-11-24 against the official packages `nucleo-ui-outline-18` 1.5.0 an
 | `printer.svg` | UI Outline 18 | Print | identical to the package |
 | `quote.svg` | UI Outline 18 | Quote | identical to the package |
 | `restore.svg` | UI Outline 18 | ArrowRotateAnticlockwise | identical to the package |
+| `save.svg` | UI Outline 18 | Download | Download as exported from the Nucleo app (an arrow into a tray), used as the save button. |
 | `search-clear.svg` | UI Outline 18 | CircleXmark | identical to the package |
 | `search.svg` | UI Outline 18 | Magnifier | identical to the package |
 | `settings-gear.svg` | UI Outline 18 | Gear3 | identical to the package (taken from `nucleo-ui-outline-18` 1.5.0, 2026-11-26) |

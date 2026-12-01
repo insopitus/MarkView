@@ -28,7 +28,6 @@ mod reading;
 mod scrollbar;
 pub mod reminder;
 mod render;
-pub(crate) use render::equation_numbers;
 mod subpages;
 pub mod table;
 pub use fdl_core::editor::table_ops;

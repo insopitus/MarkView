@@ -1862,7 +1862,7 @@ impl Editor {
             .id("lb-close")
             .absolute()
             // Windows and Linux draw their caption buttons in the header's top right: clear the row
-            .top(px(if cfg!(any(target_os = "windows", target_os = "linux")) { crate::app::HEADER_H + 12. } else { 20. }))
+            .top(px(if cfg!(any(target_os = "windows", target_os = "linux")) { crate::layout::HEADER_H + 12. } else { 20. }))
             .right(px(20.))
             .size(px(40.))
             .rounded_full()

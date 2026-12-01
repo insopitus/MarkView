@@ -44,8 +44,8 @@ pub use dialog::{Dialog, DialogFocus, scrim};
 pub use field::{Field, FieldSize, Label, Textarea};
 #[allow(unused_imports)]
 pub use scroll::ScrollBar;
-pub use menu::{Align, MenuItem, MenuLabel, MenuSeparator, Popover, beside, beside_in, hang, room, sub_hover, sub_move, submenu_area};
-pub use toolbar::{ButtonGroup, ButtonGroupSeparator, Toggle, ToggleSize, Toolbar};
+pub use menu::{Align, MenuItem, MenuLabel, MenuSeparator, Popover, beside, beside_in, hang, room, sub_move, submenu_area};
+pub use toolbar::{ButtonGroup, ButtonGroupSeparator, Toggle, Toolbar};
 
 use crate::theme::{dark, rgbaf};
 use gpui::{BoxShadow, Hsla, point, px, rgb};
@@ -317,7 +317,7 @@ pub const G: Geo = Geo {
 /// foot: the header's margin round its buttons, so the surface lines up with them. At the top it
 /// starts at the header's foot (that margin is already above it). The 数据库's sheet and the board's
 /// floating controls (menu, tool bar, styles panel, zoom, help) both keep to it.
-pub const PAGE_INSET: f32 = (crate::app::HEADER_H - crate::app::HEADER_ACTIONS_H) / 2.;
+pub const PAGE_INSET: f32 = (crate::layout::HEADER_H - crate::layout::HEADER_ACTIONS_H) / 2.;
 
 /// The geometry (a function, so a later density or step-up can choose).
 pub fn geo() -> &'static Geo { &G }

@@ -26,7 +26,7 @@ pub fn path() -> PathBuf { OPENED.get().cloned().unwrap_or_else(|| dir().join("q
 struct Logger;
 
 impl log::Log for Logger {
-    fn enabled(&self, m: &log::Metadata) -> bool { m.level() <= log::Level::Warn || m.target().starts_with("quiet_md") }
+    fn enabled(&self, m: &log::Metadata) -> bool { m.level() <= log::Level::Warn || m.target().starts_with("mark_view") }
     fn log(&self, r: &log::Record) {
         if self.enabled(r.metadata()) { write(&format!("{} {}: {}", r.level(), r.target(), r.args())); }
     }
@@ -39,9 +39,9 @@ impl log::Log for Logger {
 pub fn init() {
     let open = |dir: PathBuf| -> std::io::Result<File> {
         std::fs::create_dir_all(&dir)?;
-        let p = dir.join("quiet-md.log");
+        let p = dir.join("mark-view.log");
         let big = std::fs::metadata(&p).is_ok_and(|m| m.len() > 1 << 20);
-        if big { let _ = std::fs::rename(&p, dir.join("quiet-md.old.log")); }
+        if big { let _ = std::fs::rename(&p, dir.join("mark-view.old.log")); }
         let f = OpenOptions::new().create(true).append(true).open(&p)?;
         let _ = OPENED.set(p);
         Ok(f)
@@ -54,13 +54,13 @@ pub fn init() {
         default(info);
     }));
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
-    write(&format!("start Quiet {} ({exe})", env!("CARGO_PKG_VERSION")));
+    write(&format!("start MarkView {} ({exe})", env!("CARGO_PKG_VERSION")));
 }
 
 /// The panicking stack as raw return addresses and the binary's load address:
 /// release builds carry no symbols, so the backtrace above reads as unknown
 /// frames. Resolve with the debug info scripts/release.sh keeps, e.g.
-/// `atos -o quiet_md.dSYM -l <base> <addresses>` on macOS.
+/// `atos -o mark-view.dSYM -l <base> <addresses>` on macOS.
 fn frames() -> String {
     use std::ffi::c_void;
     #[cfg_attr(target_family = "wasm", allow(unused_mut))]

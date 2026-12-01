@@ -30,9 +30,6 @@ pub use fdl_core::table::*;
 /// A new file's one blank table, it and its columns named in the interface language.
 pub fn blank_base() -> Base { Base::blank_named(field::now(), crate::settings::text("未命名数据库"), crate::settings::text("文本")) }
 pub use fdl_core::table::View;
-/// 记录详情's open notes, one document with the windows showing them as pages (#488).
-pub(crate) use notes::editors as note_editors;
-
 use crate::input::{TextField, TextFieldEvent};
 use gpui::prelude::FluentBuilder;
 use gpui::*;
@@ -162,18 +159,6 @@ pub enum TableEvent {
     OpenNote(String),
     /// 笔记: a note was made, trashed or restored; the library's lists are stale.
     LibraryChanged,
-    /// 笔记: the note in the record panel was saved.
-    NoteSaved(Box<NoteSaved>),
-}
-
-/// A note as its save left it, for the rows that list it.
-#[derive(Clone)]
-pub struct NoteSaved {
-    pub id: String,
-    pub title: String,
-    pub icon: Option<String>,
-    pub body: std::sync::Arc<str>,
-    pub meta: crate::store::Meta,
 }
 
 /// A cell: record and field.
@@ -250,7 +235,7 @@ pub(crate) enum Rename { Table(TableId), Field(FieldId) }
 
 /// `TableView::slide`: the springs, and the last frame's time for their step.
 #[derive(Default)]
-pub(crate) struct SlideFx { pub rows: HashMap<RecId, crate::sidebar_drag::Spring<1>>, pub cols: HashMap<FieldId, crate::sidebar_drag::Spring<1>>, pub gap: Option<crate::sidebar_drag::Spring<1>>, pub last: Option<web_time::Instant> }
+pub(crate) struct SlideFx { pub rows: HashMap<RecId, crate::anim::Spring<1>>, pub cols: HashMap<FieldId, crate::anim::Spring<1>>, pub gap: Option<crate::anim::Spring<1>>, pub last: Option<web_time::Instant> }
 
 pub struct TableView {
     pub state: Entity<BaseState>,
@@ -714,4 +699,3 @@ impl Render for TableView {
             .into_any_element()
     }
 }
-

@@ -2,10 +2,10 @@
 
 Each document theme is a CSS file. Choose **Edit CSS** under Settings › Appearance to open the selected theme in your editor. Saving the file redraws documents in all windows.
 
-New installations use Feishu by default. Existing libraries retain their selection. The dropdown lists Feishu, Craft, Notion and Obsidian in that order. Selecting an option updates the page preview below it.
+New installations use Feishu by default. Existing installations keep their selection. The dropdown lists Feishu, Craft, Notion and Obsidian in that order. Selecting an option updates the page preview below it.
 
 - Each built-in file in `assets/themes/` specifies the current value of every property and serves as a complete example.
-- The first time you edit a built-in theme, the app copies it to `themes/<id>.css` in your library. The copy takes precedence and appears as modified in the menu. Restoring defaults deletes the copy.
+- The first time you edit a built-in theme, the app copies it to `themes/<id>.css` in its settings folder. The copy takes precedence and appears as modified in the menu. Restoring defaults deletes the copy.
 - Duplicating a theme creates `themes/<id>-copy.css`. Rename it to make it your own. You can also drop someone else's CSS file into `themes/`. The app picks it up automatically.
 - The parser skips invalid values and unknown selectors or properties. Settings lists the declarations that did not take effect.
 

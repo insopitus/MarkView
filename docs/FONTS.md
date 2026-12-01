@@ -12,15 +12,15 @@ Settings › Appearance › Document font and Interface font share one list (`se
 
 ## Trust and cache
 
-- Each file's name carries the first 12 hex digits of its SHA-256; the catalog holds the full hash and size, and a file that does not match is discarded. Files are fetched with the same `curl` call as update packages (HTTPS only including redirects, the system's proxy settings).
+- Each file's name carries the first 12 hex digits of its SHA-256; the catalog holds the full hash and size, and a file that does not match is discarded. Files are fetched over HTTPS only, including redirects, with the system's proxy settings.
 - Verified files are kept in the app's data folder (`~/Library/Application Support/quiet.md/fonts` on macOS, `%LOCALAPPDATA%\quiet.md\fonts` on Windows, `~/.local/share/quiet.md/fonts` on Linux), never in the library. The board and the document fonts share it. Files are checked again when loaded; a cached file that no longer verifies is deleted.
 - At launch a downloaded document font is read from the cache. If the cache was deleted or damaged it is not fetched again on its own: the default face stands in, the preference stays, and the Document font row says it can be downloaded again (as for an uninstalled system font).
 - A failed fetch is silent and tried again only when needed, after 15 seconds, doubling up to an hour. A copy as picture waits up to 8 seconds for Xiaolai, then uses the system fonts and says so.
-- Exports (Markdown, HTML, PDF, print) use their own stylesheet and never followed the document font; a downloaded one changes nothing there. Board SVG / PNG copies embed Xiaolai when it is here.
+- Exports use their own stylesheet and never followed the document font; a downloaded one changes nothing there. Board SVG / PNG copies embed Xiaolai when it is here.
 
 ## Trial fonts
 
-Entries marked `trial` are being tried out. Release builds leave them out of the list (`TRIAL_FONTS` in `src/font_downloads.rs`); preview builds (`scripts/preview.sh`) and `QUIET_MD_TRIAL_FONTS=1` list them. Chinese fonts in the catalog cover simplified Chinese in full (see below). `"group"` is `cjk`, `latin` (labelled 西文; CJK falls back to the system font) or `mono` (等宽).
+Entries marked `trial` are being tried out. Release builds leave them out of the list (`TRIAL_FONTS` in `src/font_downloads.rs`); `QUIET_MD_TRIAL_FONTS=1` lists them. Chinese fonts in the catalog cover simplified Chinese in full (see below). `"group"` is `cjk`, `latin` (labelled 西文; CJK falls back to the system font) or `mono` (等宽).
 
 ## Adding or updating a font
 
@@ -31,10 +31,9 @@ Entries marked `trial` are being tried out. Release builds leave them out of the
 
 ## Release order
 
-`scripts/publish-downloads.sh --fonts` builds the files with `tools/fonts/stage.py --official` and uploads each one and its license (`fonts/<id>-LICENSE.txt`) unless already served; `DRY_RUN=1` prints the uploads. `FONTS='id …'` publishes just those (trial fonts included). Publishing packages runs this step first: copies of a new version must find their fonts.
+`tools/fonts/stage.py --official` builds the files, and each one is uploaded with its license (`fonts/<id>-LICENSE.txt`) to `download.quiet.md` unless already served. Copies of a new version must find their fonts there.
 
 ## Testing
 
-- `QUIET_MD_FONT_URL` points at another folder (http allowed; a compiled-in Xiaolai is then ignored), `QUIET_MD_FONT_DIR` replaces the cache folder. `--features embed-xiaolai` (on with `devtools`) compiles Xiaolai in, for tests and harness screenshots.
+- `QUIET_MD_FONT_URL` points at another folder (http allowed; a compiled-in Xiaolai is then ignored), `QUIET_MD_FONT_DIR` replaces the cache folder. `--features embed-xiaolai` (on with `devtools`) compiles Xiaolai in, for tests.
 - `python3 tools/fonts/stage.py --serve 8766` builds every file into `/tmp/quiet-md-fonts` and serves it, for a build started with `QUIET_MD_FONT_URL=http://127.0.0.1:8766/`.
-- `python3 tools/harness/board_font.py` and `python3 tools/harness/doc_fonts.py` check the board and document fonts end to end; `doc_fonts.py --compare` shoots an article in every catalog font.

@@ -49,8 +49,6 @@ pub enum EditorEvent {
     FocusEscape,
     /// A 数据库 made, trashed or restored a note for a 笔记 cell: the library's lists are read again.
     LibraryChanged,
-    /// A note edited in a 数据库's record panel was saved: its row follows.
-    NoteSaved(Box<crate::table::NoteSaved>),
 }
 
 /// A child page shown by 子页面列表 blocks.
@@ -261,6 +259,8 @@ pub struct Editor {
     pub(super) layout: super::catalogue::PageLayout,
     /// 文档目录 pinned open (per document).
     pub cat_pinned: bool,
+    /// The host draws the outline in its own sidebar: no catalogue inside the page.
+    pub hide_catalogue: bool,
     /// Child pages of the open document (kept current by the workspace).
     pub sub_pages: Vec<SubPage>,
     pub(super) cat_entries: Rc<Vec<super::catalogue::CatEntry>>,
@@ -510,6 +510,7 @@ impl Editor {
             page_width,
             layout: Default::default(),
             cat_pinned: false,
+            hide_catalogue: false,
             sub_pages: vec![],
             cat_entries: Rc::default(),
             cat_generation: None,

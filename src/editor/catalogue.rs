@@ -204,8 +204,9 @@ impl Editor {
             self.cat_entries = Rc::new(entries(&self.core.doc));
         }
         let o = f32::from(self.pane_size().width);
-        // 外观 › 文档大纲 off, or 专注模式: as a document without headings, no outline and no button
-        let shown = !crate::settings::prefs().hide_outline && !self.focus_mode && !self.cat_entries.is_empty();
+        // The host's sidebar, 外观 › 文档大纲 off, or 专注模式: as a document without
+        // headings, no outline and no button inside the page.
+        let shown = !self.hide_catalogue && !crate::settings::prefs().hide_outline && !self.focus_mode && !self.cat_entries.is_empty();
         self.layout = page_layout(o, self.column_max(), shown, self.cat_pinned);
     }
 
@@ -271,7 +272,13 @@ impl Editor {
         cx.notify();
     }
 
-    fn jump_to_heading(&mut self, id: BlockId, cx: &mut Context<Self>) {
+    /// The outline rows the host's sidebar draws (the last frame's).
+    pub(crate) fn outline_entries(&self) -> Rc<Vec<CatEntry>> { self.cat_entries.clone() }
+
+    /// The heading the page is at, for the sidebar's selection.
+    pub(crate) fn outline_active(&self) -> Option<BlockId> { self.cat_active }
+
+    pub(crate) fn jump_to_heading(&mut self, id: BlockId, cx: &mut Context<Self>) {
         self.cat_active = Some(id);
         self.cat_jump = Some(id);
         if id == TITLE {
@@ -454,4 +461,3 @@ impl Editor {
         div().relative().w(px(width)).when(scrolls, |d| d.on_scroll(|_, _, cx| cx.stop_propagation())).child(list).child(self.cat_bar.render(&handle)).into_any_element()
     }
 }
-
